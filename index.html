@@ -502,7 +502,7 @@ d.querySelector('button').onclick=function(){try{localStorage.removeItem('fv-sta
 <main class="wrap">
   <header>
     <h1>Fretboard Visualizer</h1>
-    <p class="sub">Standard tuning, E A D G B e. Frets 0 to 22. <span class="ver">Version 30</span></p>
+    <p class="sub">Standard tuning, E A D G B e. Frets 0 to 22. <span class="ver">Version 31</span></p>
   </header>
 
   <section class="panel" aria-label="Key and shape">
@@ -1449,10 +1449,18 @@ function pcMap(){const m=new Map(); ivs().forEach(i=>m.set((state.key+i)%12,i));
 function rootName(){return noteName(state.key,state.acc);}
 function degName(i){const c=state.kind==='chord'?CHORDS[state.chord]:null; return (c&&c.deg&&c.deg[i])||DEG[i];}
 function chordSym(){return rootName()+CHORDS[state.chord].sym;}
-/* Triad string sets apply to CAGED (major triad) and to any three-note chord type. */
-function setAllowed(){return state.kind==='caged'||(state.kind==='chord'&&CHORDS[state.chord].iv.length===3);}
+/* Triad string sets apply to CAGED (major triad) and to every chord type (four-note chords use three of their notes). */
+function setAllowed(){return state.kind==='caged'||state.kind==='chord';}
 function setOn(){return state.strset!=='all'&&setAllowed();}
-function triIv(){return state.kind==='caged'?FILLS.chord:CHORDS[state.chord].iv;}
+/* Triads use three notes. A chord with four notes keeps the three that say the most about it, lowest first in the list:
+   7ths and 6ths drop the 5th (root, 3rd and 7th or 6th); m7b5 keeps its b5 and drops the b3; add9 drops the 5th. */
+const TRI3={2:[0,4,10],3:[0,4,11],4:[0,3,10],9:[0,6,10],10:[0,3,9],11:[0,4,2],12:[0,4,9],13:[0,3,9]};
+function triIv(){return state.kind==='caged'?FILLS.chord:(TRI3[state.chord]||CHORDS[state.chord].iv);}
+function triDerived(){return state.kind==='chord'&&!!TRI3[state.chord];}
+/* The tag under each triad: Root, 1st, 2nd for a three-note chord; for a four-note chord, the note in the bass. */
+function degWord(i){const d=degName(i); if(d==='1') return 'root'; const n=d.replace(/[^0-9]/g,''); return d+(n==='2'?'nd':n==='3'?'rd':'th');}
+function triTag(t){return triDerived()?(t.inv===0?'Root':degWord(triIv()[t.inv])):INV[t.inv];}
+function triLong(t){return triDerived()?(t.inv===0?'root in the bass':degWord(triIv()[t.inv])+' in the bass'):INV_LONG[t.inv];}
 function kindWord(){return state.kind==='caged'?(state.fill==='chord'?'chord':'scale'):state.kind;}
 function titleText(){
   if(state.kind==='caged'){
@@ -1630,10 +1638,11 @@ function renderNeck(){
       act.forEach(z=>{for(let s=0;s<6;s++) if(useS(s)) for(let f=z.lo;f<=z.hi;f++) if(map.has((OPEN[s]+f)%12)) lit.add(s+','+f);});
     }
     const boxes=(t)=>{
+      const tw=Math.max(42,triTag(t).length*9+10);
       const x0=r1(cx(t.lo)-17), x1=r1(cx(t.hi)+17), y0=sy(t.s[2])-17, y1=sy(t.s[0])+17, mid=r1((cx(t.lo)+cx(t.hi))/2);
       return '<rect class="tri" x="'+x0+'" y="'+y0+'" width="'+r1(x1-x0)+'" height="'+(y1-y0)+'" rx="15"/>'+
-        '<rect class="itag" x="'+r1(mid-21)+'" y="'+(HB-2)+'" width="42" height="22" rx="5"/>'+
-        '<text class="itagt" x="'+mid+'" y="'+(HB+9)+'">'+INV[t.inv]+'</text>';
+        '<rect class="itag" x="'+r1(mid-tw/2)+'" y="'+(HB-2)+'" width="'+tw+'" height="22" rx="5"/>'+
+        '<text class="itagt" x="'+mid+'" y="'+(HB+9)+'">'+triTag(t)+'</text>';
     };
     const dim=[], on=[];
     tris.forEach(t=>(t.lit?on:dim).push(boxes(t)));
@@ -1748,8 +1757,9 @@ function renderTriHint(){
     tris=tris.filter(t=>t.frets.filter((f,i)=>pos.has(t.s[i]+','+f)).length>=2);
     lead+=', inside the '+CAGED[state.caged].n+' shape';
   }
-  const parts=tris.map(t=>INV_LONG[t.inv]+' '+t.frets.join('-')+' ('+t.frets.map((f,i)=>noteName((OPEN[t.s[i]]+f)%12,state.acc)).join(' ')+')');
-  el.textContent=lead+': '+(parts.length?parts.join('; '):'none fit between the nut and fret 15')+'.';
+  if(triDerived()){const iv=triIv(), all=CHORDS[state.chord].iv, left=all.filter(i=>iv.indexOf(i)<0); lead+=' (three of its four notes: '+iv.map(degWord).join(', ')+'; the '+left.map(degWord).join(', ')+' is left out)';}
+  const parts=tris.map(t=>triLong(t)+' '+t.frets.join('-')+' ('+t.frets.map((f,i)=>noteName((OPEN[t.s[i]]+f)%12,state.acc)).join(' ')+')');
+  el.textContent=lead+': '+(parts.length?parts.join('; '):'none fit between the nut and fret '+FRETS)+'.';
   el.hidden=false;
 }
 
@@ -1926,7 +1936,7 @@ function showDia(c){
   state.key=c.root;
   if(state.kind==='caged'&&c.ci===0){refresh(); return;}
   state.kind='chord'; state.chord=c.ci;
-  if(state.voice!=='triads'||CHORDS[c.ci].iv.length!==3) state.strset='all'; else triSet();
+  if(state.voice!=='triads') state.strset='all'; else triSet();
   renderShapeSelect(); refresh();
 }
 function renderAll(){
@@ -1979,7 +1989,7 @@ function toChord(){
   const c=diaChords()[0]; state.key=c.root; state.kind='chord'; state.chord=c.ci; renderShapeSelect();
 }
 /* Triads need a string group; start on the top three strings. */
-function triSet(){ if(state.voice==='triads'&&state.strset==='all'&&state.kind==='chord'&&CHORDS[state.chord].iv.length===3) state.strset='gbe'; }
+function triSet(){ if(state.voice==='triads'&&state.strset==='all'&&state.kind==='chord') state.strset='gbe'; }
 $('voiceseg').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
   toChord();
@@ -2027,7 +2037,7 @@ $('strseg').addEventListener('click',e=>{
 });
 $('types').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
-  state.chord=+b.dataset.c; renderShapeSelect(); refresh();
+  state.chord=+b.dataset.c; triSet(); renderShapeSelect(); refresh();
 });
 $('showchord').addEventListener('click',()=>{
   const cd=state.chordDet; if(!cd) return;
