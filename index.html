@@ -4247,7 +4247,7 @@ function anCamTo(p){
   return (anMid(Math.max(lo,0.5))+anMid(Math.max(hi,1)))/2+12;
 }
 function anProjector(W,H,camX){
-  const a=-0.56, t=0.86, ca=Math.cos(a), sa=Math.sin(a), ct=Math.cos(t), st=Math.sin(t);
+  const a=0.5, t=0.9, ca=Math.cos(a), sa=Math.sin(a), ct=Math.cos(t), st=Math.sin(t);
   const F=520, k=Math.min(W*1.25,H*1.05)/175, cx=W*0.5, cy=H*0.47;
   return (X,Y,Z)=>{
     const x=X-camX, y=Y, z=Z||0;
