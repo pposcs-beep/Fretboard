@@ -4243,9 +4243,9 @@ const anSY=(s,X)=>((s-2.5)/5)*(anHalfW(X)*2-7.5);  /* string across the neck; hi
 function anCamTo(p){
   /* keep the notes around now (this one and the next few) in view */
   const j=anIdx(p); let lo=99, hi=-1, n=0;
-  for(let k=Math.max(0,j-1);k<an.ev.length&&n<5;k++){const e=an.ev[k]; if(!e.notes.length) continue; n++; e.notes.forEach(o=>{lo=Math.min(lo,o.f); hi=Math.max(hi,o.f);});}
+  for(let k=Math.max(0,j-1);k<an.ev.length&&n<4;k++){const e=an.ev[k]; if(!e.notes.length) continue; n++; e.notes.forEach(o=>{lo=Math.min(lo,o.f); hi=Math.max(hi,o.f);});}
   if(hi<0){lo=3; hi=7;}
-  return (anMid(Math.max(lo,0.5))+anMid(Math.max(hi,1)))/2+12;
+  return (anMid(Math.max(lo,0.5))+anMid(Math.max(hi,1)))/2;
 }
 function anProjector(W,H,camX){
   const a=0.5, t=0.9, ca=Math.cos(a), sa=Math.sin(a), ct=Math.cos(t), st=Math.sin(t);
@@ -4276,7 +4276,7 @@ function anDrawNeck(p,dt){
   const bendAt={};
   if(A) A.notes.forEach(o=>{if(o.b!=null&&o.b>o.f){
     const spb=anSpb(), el=(p-A.u)*spb, rise=Math.min(0.3,A.n*spb*0.6), q=Math.max(0,Math.min(1,(el-0.06)/Math.max(0.05,rise-0.06)));
-    bendAt[o.s]={X:anNotePt(o).X, amt:(o.b-o.f)*0.5*(q*q*(3-2*q)), dir:o.s>=4?-1:1};}});
+    bendAt[o.s]={X:anNotePt(o).X, amt:(o.b-o.f)*0.4*(q*q*(3-2*q)), dir:o.s>=4?-1:1};}});
   const gapAt=X=>(anHalfW(X)*2-7.5)/5;
   const strY=(s,X)=>{let y=anSY(s,X); const b=bendAt[s]; if(b){const w=Math.max(0,1-Math.abs(X-b.X)/38); y+=b.dir*b.amt*gapAt(X)*w*w*(3-2*w);} return y;};
   /* body of the guitar (spruce top) past the 14th fret, with the sound hole */
@@ -4364,7 +4364,7 @@ function anDrawNeck(p,dt){
   if(A) A.notes.forEach(o=>{const q=anNotePt(o), c=P(q.X,strY(o.s,q.X),3.5), r=Math.max(9,5.2*c.s);
     g.fillStyle='#FFE2A8'; g.beginPath(); g.arc(c.x,c.y,r,0,Math.PI*2); g.fill();
     g.fillStyle='#2A1400'; g.font='800 '+Math.round(r*1.15)+'px -apple-system,system-ui,sans-serif'; g.fillText(String(o.f),c.x,c.y+0.5);
-    if(o.b!=null&&o.b>o.f){const amt=o.b-o.f; g.fillStyle='#8FD3FF'; g.font='700 '+Math.round(r*0.9)+'px -apple-system,system-ui,sans-serif'; g.fillText('bend '+(amt>=2?'full':amt===1?'½':amt/2),c.x,c.y-r*2.1);}
+    if(o.b!=null&&o.b>o.f){const amt=o.b-o.f; g.fillStyle='#8FD3FF'; g.font='700 '+Math.round(r*0.9)+'px -apple-system,system-ui,sans-serif'; g.fillText('bend '+(amt>=2?'full':amt===1?'½':amt/2),c.x-r*2.6,c.y-r*2.4);}
     const tech={h:'hammer-on',p:'pull-off','/':'slide up','\\':'slide down',g:'ghost'}[o.mk];
     if(tech){g.fillStyle='#8FD3FF'; g.font='700 '+Math.round(r*0.85)+'px -apple-system,system-ui,sans-serif'; g.fillText(tech,c.x,c.y+r*2.1);}
   });
@@ -4372,7 +4372,7 @@ function anDrawNeck(p,dt){
   if(pick){
     const sh=P(pick.X,pick.Y,0), c=P(pick.X,pick.Y,pick.Z+5), r=Math.max(8,6*c.s);
     g.fillStyle='rgba(0,0,0,'+(0.35-Math.min(0.25,pick.Z/80))+')'; g.beginPath(); g.ellipse(sh.x,sh.y,r*0.9,r*0.5,0,0,Math.PI*2); g.fill();
-    g.save(); g.translate(c.x,c.y-r*0.9); g.rotate(-0.5);
+    g.save(); g.translate(c.x+r*0.7,c.y-r*1.3); g.rotate(-0.5);
     g.beginPath(); g.moveTo(0,r*1.15); g.bezierCurveTo(-r*1.25,r*0.1,-r*1.05,-r*1.05,0,-r*1.0); g.bezierCurveTo(r*1.05,-r*1.05,r*1.25,r*0.1,0,r*1.15); g.closePath();
     const pg=g.createLinearGradient(-r,-r,r,r); pg.addColorStop(0,'#ffffff'); pg.addColorStop(1,'#cfcfd8'); g.fillStyle=pg; g.shadowColor='rgba(0,0,0,0.5)'; g.shadowBlur=6; g.fill(); g.shadowBlur=0;
     g.restore();
