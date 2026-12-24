@@ -4013,12 +4013,6 @@ if(typeof MutationObserver!=='undefined'){
 /* On a phone the drawer covers the neck, so close it when a tap should show something on the neck. */
 function coversPage(){return typeof window.matchMedia==='function'&&window.matchMedia('(max-width:1099px)').matches;}
 const narrow=()=>typeof window.matchMedia==='function'&&window.matchMedia('(max-width:639px)').matches;
-/* A saved view that breaks on this device shouldn't leave a blank page: clear it and load once more. */
-try{renderAll(); try{sessionStorage.removeItem('fv-reset');}catch(_){}}
-catch(err){try{console.error(err);}catch(_){} let again=false; try{again=sessionStorage.getItem('fv-reset')==='1';}catch(_){}
-  if(!again){try{sessionStorage.setItem('fv-reset','1'); localStorage.removeItem(STORE);}catch(_){} location.reload(); return;}
-  throw err;}
-})();
 /* ---------- Animated tab player (Version 33) ----------
    The tab scrolls right to left past a gold line, and under it an angled 3D guitar neck shows each note:
    a pick hops in an arc to the next fret, glides along the string on slides, hammer-ons and pull-offs,
@@ -4409,6 +4403,13 @@ window.addEventListener('resize',()=>{if(an.open) anSize();});
 document.addEventListener('keydown',e=>{if(!an.open) return; if(e.key==='Escape') anClose(); else if(e.key===' '&&e.target.tagName!=='SELECT'){e.preventDefault(); $('anplay').click();}});
 ['tpanim','hdanim'].forEach(id=>{const b=$(id); if(b) b.addEventListener('click',()=>{if(typeof setDrawer==='function'&&id==='tpanim') try{setDrawer(null);}catch(e){} anOpen();});});
 
+window.__an={draw:function(p){anDrawTab(p);anDrawNeck(p,0.016);}};
+/* A saved view that breaks on this device shouldn't leave a blank page: clear it and load once more. */
+try{renderAll(); try{sessionStorage.removeItem('fv-reset');}catch(_){}}
+catch(err){try{console.error(err);}catch(_){} let again=false; try{again=sessionStorage.getItem('fv-reset')==='1';}catch(_){}
+  if(!again){try{sessionStorage.setItem('fv-reset','1'); localStorage.removeItem(STORE);}catch(_){} location.reload(); return;}
+  throw err;}
+})();
 </script>
 
 </body>
