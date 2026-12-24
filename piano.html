@@ -1371,7 +1371,7 @@ function pvDrawKeys(p){
     g.font=(m%12===0?'800 ':'600 ')+Math.max(9,Math.min(14,Math.round(k.w*0.38)))+'px -apple-system,system-ui,sans-serif';
     g.fillText(m%12===0?octName(m,'sharp'):noteName(m%12,'sharp'),k.x+k.w/2,kh-5);
     if(m===60){g.fillStyle='#3D8BFF'; g.beginPath(); g.arc(k.x+k.w/2,kh-Math.max(9,Math.min(14,k.w*0.38))-12,3,0,Math.PI*2); g.fill();}
-    if(L&&pop[m]>0){g.globalAlpha=pop[m]*0.6; g.fillStyle='#fff'; g.fillRect(k.x+1,dip,k.w-2,kh-dip); g.globalAlpha=1;}
+    if(L&&pv.play&&pop[m]>0){g.globalAlpha=pop[m]*0.6; g.fillStyle='#fff'; g.fillRect(k.x+1,dip,k.w-2,kh-dip); g.globalAlpha=1;}
   }
   for(let m=pv.lo;m<=pv.hi;m++){const k=K.pos[m]; if(!k||!k.black) continue;
     const L=lit[m], c=L?(L==='l'?PV_LH:PV_RH):null;
