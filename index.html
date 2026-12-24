@@ -4192,7 +4192,7 @@ function anDrawTab(p){
   g.font='600 13px -apple-system,system-ui,sans-serif'; g.textAlign='center'; g.textBaseline='middle';
   g.fillStyle='#C9CDF0'; for(let s=0;s<6;s++) g.fillText(AN_SL[s],13,ys(s));
   const j0=anIdx(p-(px-26)/pps-2), fs=Math.max(12,Math.min(17,gap*0.82));
-  let lastSec=null;
+  let labEnd=-1e9;
   for(let j=Math.max(0,j0);j<an.ev.length;j++){
     const e=an.ev[j], x=xOf(e.u); if(x>W+30) break;
     /* section label where a part (or one of its repeats) starts */
@@ -4200,7 +4200,8 @@ function anDrawTab(p){
       g.strokeStyle='rgba(255,201,77,0.35)'; g.setLineDash([3,4]); g.beginPath(); g.moveTo(x-pps*0.45,top-16); g.lineTo(x-pps*0.45,bot); g.stroke(); g.setLineDash([]);
       g.font='600 11px -apple-system,system-ui,sans-serif'; g.textAlign='left'; g.fillStyle='#FFD27A';
       const lab=(e.s.sec||tpSecName(e.s))+(e.s.rep>1&&an.reps?' '+(e.rc+1)+'/'+e.s.rep:'');
-      g.fillText(lab,Math.max(28,x-pps*0.4),top-14);
+      const lx=Math.max(28,x-pps*0.4), lw=g.measureText(lab).width;
+      if(lx>labEnd+4){g.fillText(lab,lx,top-14); labEnd=lx+lw;}
     }
     if(x<20) continue;
     const past=e.u+e.n<=p+1e-6, cur=e.u<=p+1e-6&&p<e.u+e.n;
@@ -4248,7 +4249,7 @@ function anCamTo(p){
 }
 function anProjector(W,H,camX){
   const a=0.5, t=0.9, ca=Math.cos(a), sa=Math.sin(a), ct=Math.cos(t), st=Math.sin(t);
-  const F=520, k=Math.min(W*1.25,H*1.05)/175, cx=W*0.5, cy=H*0.47;
+  const F=520, k=Math.min(W*1.5,H*1.3)/175, cx=W*0.5, cy=H*0.54;
   return (X,Y,Z)=>{
     const x=X-camX, y=Y, z=Z||0;
     const u=x*ca-y*sa, v=x*sa+y*ca;
