@@ -1220,7 +1220,34 @@ function pvLoad(id){
   if(hi-lo<24) hi=lo+24; pv.lo=lo; pv.hi=hi;
   pv.pos=0; pv.lastJ=-1; pvSave(); pvRenderMap(); pvNowLine();
 }
-/* ---- playback, timed by the audio clock ---- */
+/* ---- playback, timed by the audio clock ----
+   If the phone holds the sound back (a phone or voice call, or the silent switch), the audio clock
+   stops. Then the notes keep falling on the wall clock, and the line under the buttons says why. */
+const pvWall=()=>performance.now()/1000;
+function pvClock(P){
+  const c=P.c, w=pvWall();
+  if(c.state==='running'&&c.currentTime>P.lastA+1e-4){P.lastA=c.currentTime; P.lastW=w; P.live=true; return c.currentTime;}
+  if(c.state==='running'&&w-P.lastW<0.25) return P.lastA+(w-P.lastW);
+  P.live=false; return P.lastA+(w-P.lastW);
+}
+let pvSilentEl=null;
+function pvUnlockIOS(){
+  /* iPhone: ask for 'playback' sound (plays with the silent switch on), and start a tiny silent clip
+     inside the tap, which also wakes Web Audio on older iPhones. */
+  try{if(navigator.audioSession&&navigator.audioSession.type!=='playback') navigator.audioSession.type='playback';}catch(e){}
+  try{
+    if(!pvSilentEl){
+      const sr=8000, n=800, b=new ArrayBuffer(44+n*2), v=new DataView(b), wr=(o,t)=>{for(let i=0;i<t.length;i++) v.setUint8(o+i,t.charCodeAt(i));};
+      wr(0,'RIFF'); v.setUint32(4,36+n*2,true); wr(8,'WAVE'); wr(12,'fmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+      v.setUint32(24,sr,true); v.setUint32(28,sr*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true); wr(36,'data'); v.setUint32(40,n*2,true);
+      pvSilentEl=document.createElement('audio'); pvSilentEl.setAttribute('playsinline',''); pvSilentEl.loop=true; pvSilentEl.preload='auto';
+      pvSilentEl.src=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
+    }
+    const pr=pvSilentEl.play(); if(pr&&pr.catch) pr.catch(()=>{});
+  }catch(e){}
+  const c=unlockAudio(); try{if(c&&c.state!=='running') c.resume();}catch(e){}
+  return c;
+}
 const pvSpb=()=>60/pv.bpm;
 function pvStop(keep){
   const P=pv.play; if(!P) return;
@@ -1234,30 +1261,30 @@ function pvPlay(){
   pvStop(true);
   if(!pv.ev.length) return;
   const c=unlockAudio(); if(!c) return;
-  if(!piano&&pianoWait&&!pv.sndWait){
-    pv.sndWait=1; $('annow').textContent='Loading the piano sound…';
+  if(!piano&&pianoWait&&!pv.sndWait&&c.state==='running'){
+    pv.sndWait=1; $('annow').textContent='Loading the piano sound…'; pv.lastJ=pvIdx(pv.pos);
     const go=()=>{if(pv.sndWait===1){pv.sndWait=2; if(pv.open&&!pv.play) pvPlay();}};
-    pianoWait.then(go,go); setTimeout(go,5000); return;
+    pianoWait.then(go,go); setTimeout(go,2500); return;
   }
   if(pv.sndWait===1) return;
   let j=pvIdx(pv.pos); if(pv.pos>=pv.len-0.01) j=0;
-  const T0=c.currentTime+0.12;
-  const P={c:c,j:j,T:T0,segs:[{at:T0,p0:pv.ev[j].u}],pump:0,end:null,loop:pv.loopSec?pvLoopRange(pv.ev[j].u):null};
-  pv.play=P;
+  const w0=pvWall(), T0=c.currentTime+0.12;
+  const P={c:c,lastA:c.currentTime,lastW:w0,live:c.state==='running',j:j,T:T0,segs:[{at:T0,p0:pv.ev[j].u}],pump:0,end:null,loop:pv.loopSec?pvLoopRange(pv.ev[j].u):null};
+  P.startW=w0; pv.play=P;
   const pump=()=>{
     if(pv.play!==P) return;
-    const spb=pvSpb();
-    while(P.end==null&&P.T<c.currentTime+0.45){
+    const spb=pvSpb(), now=pvClock(P);
+    while(P.end==null&&P.T<now+0.45){
       const e=pv.ev[P.j];
-      if(soundOK()) e.notes.forEach(n=>{const vel=(n.hand==='l'?0.55:0.85)*(0.92+Math.random()*0.16); try{strike(n.m,P.T+Math.random()*0.006,vel,Math.max(0.12,n.d*spb-0.02),n.hand==='l'?0.25:0.12);}catch(err){}});
-      if(voices.length>120) voices=voices.filter(v=>v.end>c.currentTime);
+      if(soundOK()&&P.live&&c.state==='running'&&P.T>c.currentTime-0.05) e.notes.forEach(n=>{const vel=(n.hand==='l'?0.55:0.85)*(0.92+Math.random()*0.16); try{strike(n.m,P.T+Math.random()*0.006,vel,Math.max(0.12,n.d*spb-0.02),n.hand==='l'?0.25:0.12);}catch(err){}});
+      if(voices.length>120) voices=voices.filter(v=>v.end>now);
       const nj=P.j+1, nu=nj<pv.ev.length?pv.ev[nj].u:pv.len;
       let nT=P.T+(nu-e.u)*spb;
       if(P.loop&&nu>=P.loop.u1-1e-6){const k=pvIdx(P.loop.u0); nT=P.T+(P.loop.u1-e.u)*spb; P.j=k; P.T=nT; P.segs.push({at:nT,p0:pv.ev[k].u}); continue;}
       if(nj>=pv.ev.length){P.end=nT; break;}
       P.j=nj; P.T=nT;
     }
-    if(P.end!=null&&c.currentTime>P.end+0.3){pvStop(false); pv.pos=0; pvNowLine(); $('annow').textContent='Done. Tap Play to go again.'; return;}
+    if(P.end!=null&&now>P.end+0.3){pvStop(false); pv.pos=0; pvNowLine(); $('annow').textContent='Done. Tap Play to go again.'; return;}
     P.pump=setTimeout(pump,80);
   };
   pump();
@@ -1265,7 +1292,7 @@ function pvPlay(){
 }
 function pvPosNow(){
   const P=pv.play; if(!P) return pv.pos;
-  const now=P.c.currentTime; let sg=P.segs[0];
+  const now=pvClock(P); let sg=P.segs[0];
   for(const s of P.segs) if(s.at<=now) sg=s;
   if(P.segs.length>8) P.segs.splice(0,P.segs.length-8);
   return Math.min(sg.p0+Math.max(0,now-sg.at)/pvSpb(),pv.len);
@@ -1284,7 +1311,8 @@ function pvNowLine(p){
   if(!pv.ev.length){el.textContent='No notes in this song.'; return;}
   const e=pv.ev[pvIdx(p)];
   const names=e.notes.filter(n=>n.hand==='r').map(n=>octName(n.m,'sharp')).join(' + ');
-  let t=(pv.map.length>1?'Now: '+e.s.name+' · ':'')+(names?'Play '+names:'Chord')+(e.ch?' · chord '+e.ch:'')+' · Step '+e.no+' of '+pv.ev.length;
+  const held=pv.play&&!pv.play.live&&pvWall()-pv.play.startW>0.8;
+  let t=(held?'No sound right now: the phone is holding the sound back (a call, or the silent switch). The notes still move. ':'')+(pv.map.length>1?'Now: '+e.s.name+' · ':'')+(names?'Play '+names:'Chord')+(e.ch?' · chord '+e.ch:'')+' · Step '+e.no+' of '+pv.ev.length;
   if(el.textContent!==t) el.textContent=t;
   const k=pv.map.findIndex(g=>p>=g.u0-1e-6&&p<g.u1-1e-6);
   if(k!==pv.mapK){pv.mapK=k; [...$('anmap').querySelectorAll('.tpchip')].forEach(b=>b.classList.toggle('on',+b.dataset.k===k));}
@@ -1385,7 +1413,7 @@ function pvFrame(){
   if(!pv.open) return;
   const p=pvPosNow();
   try{pvDrawRoll(p); pvDrawKeys(p);}catch(e){console.error(e);}
-  const j=pvIdx(p); if(j!==pv.lastJ){pv.lastJ=j; pvNowLine(p);}
+  const j=pvIdx(p); if(j!==pv.lastJ||(pv.play&&!pv.play.live&&(pv.fr=(pv.fr||0)+1)%30===0)){pv.lastJ=j; pvNowLine(p);}
   pv.raf=requestAnimationFrame(pvFrame);
 }
 /* ---- add / change a song ---- */
@@ -1413,7 +1441,7 @@ function pvSaveSheet(){
   $('annow').textContent='Saved "'+s.name+'": '+r.notes.filter(n=>n.hand==='r').length+' notes'+(r.notes.some(n=>n.ch)?', with chords':'')+'. Tap Play.';
 }
 /* wiring */
-$('anplay').addEventListener('click',()=>{if(pv.play) pvStop(true); else pvPlay();});
+$('anplay').addEventListener('click',()=>{if(pv.play){pvStop(true); if(pvSilentEl) try{pvSilentEl.pause();}catch(e){}} else {pvUnlockIOS(); pvPlay();}});
 $('anback').addEventListener('click',()=>pvJump(0));
 $('anclose').addEventListener('click',pvClose);
 $('ansong').addEventListener('change',e=>{pvStop(false); pvLoad(e.target.value); pvMineUI(); pvSize();});
@@ -1434,7 +1462,7 @@ $('andel').addEventListener('click',()=>{
   const id=pv.song.slice(2); pvUserSave(pvUserSongs().filter(x=>x.id!==id)); pvStop(false); pvFillSongs(PV_SONGS[0].id); pvLoad(pv.song); $('annow').textContent='Song deleted from this device.';});
 window.addEventListener('resize',()=>{if(pv.open) pvSize();});
 document.addEventListener('keydown',e=>{if(!pv.open) return; if(e.key==='Escape'){if(!$('anaddp').hidden) pvSheet(false); else pvClose();} else if(e.key===' '&&$('anaddp').hidden&&['SELECT','TEXTAREA','INPUT'].indexOf(e.target.tagName)<0){e.preventDefault(); $('anplay').click();}});
-$('hdanim').addEventListener('click',pvOpen);
+$('hdanim').addEventListener('click',()=>{pvUnlockIOS(); pvOpen();});
 window.__pv={draw:function(p){pvDrawRoll(p);pvDrawKeys(p);},parse:pvParse,state:function(){return pv;}};
 
 renderAll();
