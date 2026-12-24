@@ -512,6 +512,18 @@ body.anim-on{overflow:hidden}
 #antab{display:block;width:100%;height:clamp(118px,21vh,168px);touch-action:manipulation;cursor:pointer}
 #anneck{display:block;width:100%;flex:1 1 auto;min-height:170px}
 .anleg{margin:0;padding:4px 12px 8px;font-size:12px;color:#B9AE9C}
+.anaddp{position:fixed;inset:0;z-index:80;background:#140e0a;overflow:auto;-webkit-overflow-scrolling:touch;padding:max(14px,env(safe-area-inset-top,0px)) 14px 30px;--accent:#E8890C;--on-accent:#1A0E00}
+.anaddp[hidden]{display:none}
+.anaddin{max-width:760px;margin:0 auto}
+.anaddp h3{margin:4px 0 8px;font-size:22px;color:#FFD27A}
+.anhow{margin:0 0 8px;padding-left:22px;line-height:1.5;font-size:15px}
+.anhint{font-size:13.5px;line-height:1.5;color:#D8CBB5;margin:0 0 12px}
+.anlab{display:block;font-weight:600;margin:10px 0 4px;color:#E8DCC8}
+.anaddp input,.anaddp textarea{width:100%;box-sizing:border-box;border-radius:8px;border:1px solid #5a4630;background:#0d0906;color:#F2F2F2;padding:10px;font-size:16px}
+.anaddp textarea{font:14px/1.35 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto;min-height:220px}
+.anaddp .btnrow{margin-top:12px}
+.anmsg{min-height:20px;font-weight:600;color:#E8DCC8}
+.anmsg.bad{color:#FF8A80}.anmsg.good{color:#9BE7A5}
 @media (max-height:520px){#antab{height:108px}.anleg{display:none}.annow{font-size:13px}}
 </style>
 </head>
@@ -530,7 +542,7 @@ d.querySelector('button').onclick=function(){try{localStorage.removeItem('fv-sta
 <main class="wrap">
   <header>
     <h1>Fretboard Visualizer</h1>
-    <p class="sub">Standard tuning, E A D G B e. Frets 0 to 22. <span class="ver">Version 34</span></p>
+    <p class="sub">Standard tuning, E A D G B e. Frets 0 to 22. <span class="ver">Version 35</span></p>
     <button type="button" class="hdanim" id="hdanim">&#9654; Animated tab player</button>
   </header>
 
@@ -760,12 +772,37 @@ d.querySelector('button').onclick=function(){try{localStorage.removeItem('fv-sta
       <label>Speed <select id="anbpm" aria-label="Speed in beats per minute"><option value="40">40</option><option value="50">50</option><option value="60">60</option><option value="70">70</option><option value="80">80</option><option value="90">90</option><option value="100">100</option><option value="120">120</option><option value="140">140</option></select></label>
       <label><input type="checkbox" id="anreps"> Play repeats</label>
       <label><input type="checkbox" id="anloop"> Loop this section</label>
+      <button type="button" class="ghost" id="anaddb">+ Add a song</button>
+      <button type="button" class="ghost" id="anedit" hidden>Change</button>
+      <button type="button" class="ghost" id="andel" hidden>Delete</button>
       <button type="button" class="primary" id="anclose">Close</button>
     </div>
     <div class="tpmap" id="anmap"></div>
     <p class="annow" id="annow" aria-live="off"></p>
     <canvas id="antab" aria-label="Tab, scrolling past the gold line. Tap a note to jump there."></canvas>
     <canvas id="anneck" aria-label="Guitar neck showing where each note is played"></canvas>
+    <div class="anaddp" id="anaddp" hidden role="dialog" aria-modal="true" aria-labelledby="anaddh">
+      <div class="anaddin">
+        <h3 id="anaddh">Add your own song</h3>
+        <ol class="anhow">
+          <li>Find the tab for your song online and copy it: the part with the six lines that start with <b>e| B| G| D| A| E|</b>.</li>
+          <li>Paste it in the big box below, type the song's name, and tap <b>Save song</b>.</li>
+          <li>Pick the song in the list at the top and tap <b>Play</b>.</li>
+        </ol>
+        <p class="anhint">The numbers are the frets to press. These marks animate too: <b>/</b> or <b>\</b> slide, <b>h</b> hammer-on, <b>p</b> pull-off, <b>b</b> bend (7b9 = bend fret 7 up to sound like fret 9), <b>x</b> muted. Chord names on the line just above the tab show in the chord box. A line like <b>[Verse]</b> or <b>Chorus:</b> names that part. Your songs are saved on this device, in this browser only.</p>
+        <label class="anlab" for="anname">Song name</label>
+        <input id="anname" type="text" maxlength="80" autocomplete="off" placeholder="For example: Amazing Grace">
+        <label class="anlab" for="antext">Tab</label>
+        <textarea id="antext" rows="12" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Paste the tab here"></textarea>
+        <div class="btnrow">
+          <button type="button" class="primary" id="ansave">Save song</button>
+          <button type="button" class="ghost" id="anexample">Show an example</button>
+          <button type="button" class="ghost" id="ancopy" hidden>Copy to share</button>
+          <button type="button" class="ghost" id="ancancel">Cancel</button>
+        </div>
+        <p class="anmsg" id="anmsg" role="status"></p>
+      </div>
+    </div>
     <p class="anleg">The pick hops to each note. On a slide, hammer-on or pull-off it glides along the string; on a bend the string pulls over. Faint circles are the next notes. Fret numbers run along the low E side.</p>
   </div>
   <div class="refr" id="refr" hidden role="dialog" aria-modal="true" aria-labelledby="refname">
@@ -4039,6 +4076,7 @@ function anSongs(){
   const l=TP_SONGS.map(sg=>({id:sg.id,name:sg.name,sg:sg}));
   l.push({id:AN_DEMO.id,name:AN_DEMO.name,sg:AN_DEMO});
   if(tp.tab&&tp.tab.cols&&tp.tab.cols.length&&!TP_SONGS.some(sg=>sg.name===tp.name)) l.push({id:'tp',name:'Tab Player: '+(tp.name||'open tab')});
+  anUserSongs().forEach(u=>l.push({id:'u:'+u.id,name:u.name,mine:true,text:u.text}));
   return l;
 }
 /* The tab for a song: built-in songs go through the same reader as the Tab Player. */
@@ -4046,6 +4084,7 @@ function anTabFor(id){
   const s=anSongs().find(x=>x.id===id)||anSongs()[0];
   an.song=s.id;
   if(s.id==='tp') return {tab:tp.tab,name:s.name,before:'',after:''};
+  if(s.mine){const t=anParseUser(s.text,s.name)||{cols:[],secs:[]}; return {tab:t,name:s.name,before:'',after:''};}
   const t=tpSongTab(s.sg);
   t.secs.forEach((x,k)=>{const pt=s.sg.parts.filter(p=>tabSys(p.tab,true).sys[0]&&tabSys(p.tab,true).sys[0].length)[k]; if(pt&&pt.sec) x.sec=pt.sec;});
   return {tab:t,name:s.name,before:s.sg.before||'',after:s.sg.after||''};
@@ -4065,7 +4104,7 @@ function anBuild(tab,reps){
     i++;
   }
   /* note numbers, for the "Note 12 of 234" line */
-  let c=0; ev.forEach(e=>{if(e.notes.length) c++; e.no=c;}); ev.total=c; ev.len=u;
+  let c=0, ch=null; ev.forEach(e=>{if(e.notes.length) c++; e.no=c; if(e.col.chord) ch=e.col.chord; e.ch=ch;}); ev.hasCh=!!ch||ev.some(e=>e.ch); ev.total=c; ev.len=u;
   return ev;
 }
 /* Song map: runs of parts that share a section name, each with its first and last step on the timeline. */
@@ -4160,10 +4199,7 @@ function anNowLine(p){
   if(k!==an.mapK){an.mapK=k; [...$('anmap').querySelectorAll('.tpchip')].forEach(b=>b.classList.toggle('on',+b.dataset.k===k));}
 }
 function anOpen(){
-  const sel=$('ansong'); sel.innerHTML='';
-  anSongs().forEach(s=>{const o=document.createElement('option'); o.value=s.id; o.textContent=s.name; sel.appendChild(o);});
-  if(!anSongs().some(s=>s.id===an.song)) an.song=anSongs()[0].id;
-  sel.value=an.song;
+  anFillSongs();
   $('anbpm').value=String(an.bpm); $('anreps').checked=an.reps; $('anloop').checked=an.loopSec;
   if(typeof tpStop==='function'&&tp.play) tpStop(true);
   $('anim').hidden=false; document.body.classList.add('anim-on'); an.open=true;
@@ -4189,7 +4225,7 @@ function anDrawTab(p){
   const cv=$('antab'), g=cv.getContext('2d'), d=an.dpr, W=an.tw, H=an.th;
   g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,W,H);
   g.fillStyle='rgba(8,9,24,0.92)'; g.fillRect(0,0,W,H);
-  const top=Math.max(26,H*0.2), bot=H-10, gap=(bot-top)/5.4, y0=top+gap*0.2, ys=s=>y0+s*gap;
+  const top=Math.max(an.ev.hasCh?40:26,H*(an.ev.hasCh?0.27:0.2)), bot=H-10, gap=(bot-top)/5.4, y0=top+gap*0.2, ys=s=>y0+s*gap;
   const px=anPlayX(), pps=anPPS(), xOf=u=>px+(u-p)*pps;
   /* string lines and names */
   g.strokeStyle='rgba(210,214,245,0.35)'; g.lineWidth=1;
@@ -4206,8 +4242,9 @@ function anDrawTab(p){
       g.font='600 11px -apple-system,system-ui,sans-serif'; g.textAlign='left'; g.fillStyle='#FFD27A';
       const lab=(e.s.sec||tpSecName(e.s))+(e.s.rep>1&&an.reps?' '+(e.rc+1)+'/'+e.s.rep:'');
       const lx=Math.max(28,x-pps*0.4), lw=g.measureText(lab).width;
-      if(lx>labEnd+4){g.fillText(lab,lx,top-14); labEnd=lx+lw;}
+      if(lx>labEnd+4){g.fillText(lab,lx,top-(an.ev.hasCh?28:14)); labEnd=lx+lw;}
     }
+    if(e.col.chord&&e.k!==(an.ev[j-1]||{}).k&&x>20){g.font='800 13px -apple-system,system-ui,sans-serif'; g.textAlign='center'; g.fillStyle='#8FD3FF'; g.fillText(e.col.chord,x,top-14);}
     if(x<20) continue;
     const past=e.u+e.n<=p+1e-6, cur=e.u<=p+1e-6&&p<e.u+e.n;
     if(e.col.pm){g.fillStyle='rgba(165,170,210,0.7)'; g.font='600 9px -apple-system,system-ui,sans-serif'; g.textAlign='center'; g.fillText('PM',x,top-4);}
@@ -4373,6 +4410,13 @@ function anDrawNeck(p,dt){
     const tech={h:'hammer-on',p:'pull-off','/':'slide up','\\':'slide down',g:'ghost'}[o.mk];
     if(tech){g.fillStyle='#8FD3FF'; g.font='700 '+Math.round(r*0.85)+'px -apple-system,system-ui,sans-serif'; g.fillText(tech,c.x,c.y+r*2.1);}
   });
+  /* chord box, top left, when the tab names chords */
+  if(an.ev.hasCh){const e=ev[j], ch=e&&e.ch;
+    const bw=Math.max(92,Math.min(130,W*0.2)), bh=bw*0.62;
+    g.fillStyle='rgba(20,14,10,0.88)'; g.strokeStyle='rgba(255,210,122,0.6)'; g.lineWidth=1.5;
+    g.beginPath(); g.roundRect?g.roundRect(10,10,bw,bh,10):g.rect(10,10,bw,bh); g.fill(); g.stroke();
+    g.textAlign='left'; g.textBaseline='top'; g.fillStyle='#C9B48F'; g.font='italic 600 12px Georgia,serif'; g.fillText('chord',20,16);
+    g.fillStyle='#FFF4DE'; g.font='800 '+Math.round(bh*0.5)+'px Georgia,serif'; g.fillText(ch||'–',20,30); g.textBaseline='middle';}
   /* the pick, with its shadow on the board showing how high it is */
   if(pick){
     const sh=P(pick.X,pick.Y,0), c=P(pick.X,pick.Y,pick.Z+5), r=Math.max(8,6*c.s);
@@ -4476,11 +4520,101 @@ function anSoundEv(P,e,T,len){
   if(P.srcs.length>80) P.srcs.splice(0,P.srcs.length-80);
 }
 function anHush(P){if(!P||!P.ring) return; const t=P.c.currentTime; P.ring.forEach(r=>anDamp(r,t,0.04)); P.ring=null;}
+/* ---- Your own songs (Version 35): paste a tab, it is saved in this browser and plays animated ---- */
+const ANUSER='fv-anim-songs-1';
+const AN_CHORD=/^[A-G](#|b)?(m|maj|min|dim|aug|sus|add|M)?[0-9]*(sus[24]?|add[0-9]+|b5|#5|b9|#9|maj7|m7)?(\/[A-G](#|b)?)?$/;
+const AN_SECRE=/^\s*[\[(]?\s*((intro|verse|pre-?chorus|chorus|bridge|interlude|solo|outro|tag|refrain|ending|turnaround|riff|instrumental)\b[^\])]{0,24}?)\s*[\])]?\s*:?\s*$/i;
+function anUserSongs(){try{const v=JSON.parse(localStorage.getItem(ANUSER)||'[]'); return Array.isArray(v)?v.filter(x=>x&&x.id&&typeof x.text==='string'):[];}catch(e){return [];}}
+function anUserSave(l){try{localStorage.setItem(ANUSER,JSON.stringify(l)); return true;}catch(e){return false;}}
+/* Read pasted tab: staves of six lines, chord names on the line just above a staff, and part names
+   like [Verse] or Chorus: on a line of their own. Uses the Tab Player's reader for the notes. */
+function anParseUser(text,name){
+  const lines=String(text||'').replace(/\t/g,'    ').replace(/\r/g,'').split('\n');
+  const sys=[], chords=[], secNames=[]; let i=0, sec=null, odd=0;
+  while(i<lines.length){
+    const ln=lines[i];
+    if(!isTabLine(ln,true)){const m=ln.match(AN_SECRE); if(m) sec=m[1].trim().replace(/\s+/g,' '); i++; continue;}
+    let j=i; while(j<lines.length&&isTabLine(lines[j],true)) j++;
+    if(j-i>=6){
+      for(let k=i;k+6<=j;k+=6){
+        let st=lines.slice(k,k+6); const lb=st.map(tabLabelOf);
+        if(lb[0].toUpperCase()==='E'&&lb[1].toUpperCase()==='A'&&lb[5].toLowerCase()==='e') st=st.slice().reverse();
+        const cs=parseTabStaff(st); if(!cs.length) continue;
+        const ch=[];
+        if(k===i&&i>0){
+          const cl=lines[i-1], toks=[...cl.matchAll(/\S+/g)];
+          if(toks.length&&toks.every(t=>AN_CHORD.test(t[0]))){const off=tabBodyStart(lines[i]); toks.forEach(t=>ch.push({pos:t.index-off,name:t[0]}));}
+        }
+        sys.push(cs); chords.push(ch); secNames.push(sec);
+      }
+    } else odd++;
+    i=j;
+  }
+  if(!sys.length) return null;
+  const t=tabJoin(sys,odd), secs=[]; let g=0, nch=0;
+  sys.forEach((cs,k)=>{
+    chords[k].forEach(c=>{let best=0, bd=1e9; cs.forEach((col,ci)=>{const d=col.pos-c.pos, sc=d>=-1?d+1:500-d; if(sc<bd){bd=sc; best=ci;}}); t.cols[g+best].chord=c.name; nch++;});
+    secs.push({at:g,end:g+cs.length-1,name:'Line '+(k+1),rep:1,note:'',sec:secNames[k]||name||'Song'});
+    g+=cs.length;
+  });
+  t.secs=secs; t.nchords=nch; t.lines=sys.length;
+  return t;
+}
+/* the add / edit sheet */
+let anEditId=null;
+function anSheet(open,id){
+  const p=$('anaddp');
+  if(!open){p.hidden=true; anEditId=null; return;}
+  const s=id?anUserSongs().find(x=>x.id===id):null;
+  anEditId=s?s.id:null;
+  $('anname').value=s?s.name:''; $('antext').value=s?s.text:'';
+  $('anaddh').textContent=s?'Change your song':'Add your own song';
+  $('ancopy').hidden=!s; $('anmsg').textContent=''; $('anmsg').className='anmsg';
+  if(an.play) anStop(true);
+  p.hidden=false; p.scrollTop=0;
+}
+const AN_EXAMPLE='[Verse]\nG               C\ne|-----------------0-----|\nB|-----0-----1---1---1---|\nG|---0---0-----0---------|\nD|-----------------------|\nA|-------------3---------|\nE|-3---------------------|\n\n[Chorus]\nD               G\ne|-----------------------|\nB|---3-----3h5---3-------|\nG|-2---2/4-----------0---|\nD|-0---------------------|\nA|-----------------------|\nE|-------------------3---|';
+function anSaveSheet(){
+  const name=$('anname').value.trim(), text=$('antext').value, msg=$('anmsg');
+  const say=(t,bad)=>{msg.textContent=t; msg.className='anmsg'+(bad?' bad':' good');};
+  if(!name){say('Give the song a name first.',true); $('anname').focus(); return;}
+  const t=anParseUser(text,name);
+  if(!t){say("I couldn't find any tab in that. Tab has six lines that start with e|, B|, G|, D|, A| and E|. Copy all six lines of each part.",true); return;}
+  const l=anUserSongs(); let s=anEditId?l.find(x=>x.id===anEditId):null;
+  if(!s){s={id:'u'+Date.now().toString(36)}; l.push(s);}
+  s.name=name.slice(0,80); s.text=text;
+  if(!anUserSave(l)){say("This browser wouldn't save it (storage is full or turned off).",true); return;}
+  const notes=t.cols.reduce((n,c)=>n+c.f.filter(v=>v!=null).length,0);
+  anSheet(false); anFillSongs('u:'+s.id); anStop(false); anLoad('u:'+s.id);
+  $('annow').textContent='Saved "'+s.name+'": '+t.lines+' line'+(t.lines===1?'':'s')+' of tab, '+notes+' notes'+(t.nchords?', '+t.nchords+' chord names':'')+'. Tap Play.';
+}
+function anFillSongs(sel){
+  const el=$('ansong'); el.innerHTML='';
+  const add=(parent,s)=>{const o=document.createElement('option'); o.value=s.id; o.textContent=s.name; parent.appendChild(o);};
+  const l=anSongs(), mine=l.filter(s=>s.mine), rest=l.filter(s=>!s.mine);
+  rest.forEach(s=>add(el,s));
+  if(mine.length){const g=document.createElement('optgroup'); g.label='My songs'; mine.forEach(s=>add(g,s)); el.appendChild(g);}
+  if(sel) an.song=sel;
+  if(!l.some(s=>s.id===an.song)) an.song=l[0].id;
+  el.value=an.song; anMineUI();
+}
+function anMineUI(){const mine=an.song.indexOf('u:')===0; $('anedit').hidden=!mine; $('andel').hidden=!mine; $('andel').textContent='Delete'; an.delArm=0;}
 /* wiring */
 $('anplay').addEventListener('click',()=>{if(an.play) anStop(true); else anPlay();});
 $('anback').addEventListener('click',()=>{const g=an.map[an.mapK]; anJump(0);});
 $('anclose').addEventListener('click',anClose);
-$('ansong').addEventListener('change',e=>{anStop(false); anLoad(e.target.value);});
+$('ansong').addEventListener('change',e=>{anStop(false); anLoad(e.target.value); anMineUI();});
+$('anaddb').addEventListener('click',()=>anSheet(true));
+$('anedit').addEventListener('click',()=>anSheet(true,an.song.slice(2)));
+$('ancancel').addEventListener('click',()=>anSheet(false));
+$('ansave').addEventListener('click',anSaveSheet);
+$('anexample').addEventListener('click',()=>{$('antext').value=AN_EXAMPLE; if(!$('anname').value.trim()) $('anname').value='My first song'; $('anmsg').textContent='This is a made-up example. Tap Save song to try it, or paste your own tab over it.'; $('anmsg').className='anmsg';});
+$('ancopy').addEventListener('click',()=>{const t='Song: '+$('anname').value+'\n'+$('antext').value; const ok=()=>{$('anmsg').textContent='Copied. Send it to a friend; they paste it into Add a song on their device.'; $('anmsg').className='anmsg good';};
+  try{navigator.clipboard.writeText(t).then(ok,()=>{$('antext').select(); $('anmsg').textContent='Select all the tab text and copy it to share.';});}catch(e){$('antext').select();}});
+$('andel').addEventListener('click',()=>{
+  const b=$('andel');
+  if(!an.delArm){an.delArm=1; b.textContent='Tap again to delete'; setTimeout(()=>{if(an.delArm){an.delArm=0; b.textContent='Delete';}},4000); return;}
+  const id=an.song.slice(2); anUserSave(anUserSongs().filter(x=>x.id!==id)); anStop(false); anFillSongs(TP_SONGS[0].id); anLoad(an.song); $('annow').textContent='Song deleted from this device.';});
 $('anbpm').addEventListener('change',e=>{const was=!!an.play; anStop(true); an.bpm=+e.target.value; anSave(); if(was) anPlay();});
 $('anreps').addEventListener('change',e=>{const k=an.ev[anIdx(anPosNow())]; const was=!!an.play; anStop(true); an.reps=e.target.checked; anSave(); anLoad(an.song,k?k.k:null); if(was) anPlay();});
 $('anloop').addEventListener('change',e=>{an.loopSec=e.target.checked; anSave(); if(an.play){anStop(true); anPlay();}});
@@ -4491,7 +4625,7 @@ $('antab').addEventListener('click',e=>{
   anJump(anPosNow()+(x-anPlayX())/anPPS()+0.3,true);
 });
 window.addEventListener('resize',()=>{if(an.open) anSize();});
-document.addEventListener('keydown',e=>{if(!an.open) return; if(e.key==='Escape') anClose(); else if(e.key===' '&&e.target.tagName!=='SELECT'){e.preventDefault(); $('anplay').click();}});
+document.addEventListener('keydown',e=>{if(!an.open) return; if(e.key==='Escape'){if(!$('anaddp').hidden) anSheet(false); else anClose();} else if(e.key===' '&&$('anaddp').hidden&&e.target.tagName!=='SELECT'&&e.target.tagName!=='TEXTAREA'&&e.target.tagName!=='INPUT'){e.preventDefault(); $('anplay').click();}});
 ['tpanim','hdanim'].forEach(id=>{const b=$(id); if(b) b.addEventListener('click',()=>{if(typeof setDrawer==='function'&&id==='tpanim') try{setDrawer(null);}catch(e){} anOpen();});});
 
 window.__an={draw:function(p){anDrawTab(p);anDrawNeck(p,0.016);},sound:function(P,e,T,len){anSoundEv(P,e,T,len);},ev:function(){return an.ev;},smp:function(x){gtrSmp=x;}};
